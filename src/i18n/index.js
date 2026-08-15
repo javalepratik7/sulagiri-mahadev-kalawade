@@ -1,0 +1,78 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+
+const resources = {
+  en: {
+    translation: {
+      brand: 'Temple Donations',
+      vision: '🔱 हर हर महादेव । ॐ नमः शिवाय ।',
+      login: 'Login',
+      dashboard: 'Dashboard',
+      donations: 'Donations',
+      donors: 'Donors',
+      expenses: 'Expenses',
+      receipts: 'Receipts',
+      reports: 'Reports',
+      progress: 'Temple Progress',
+      events: 'Events',
+      gallery: 'Gallery',
+      admins: 'Admins',
+      settings: 'Settings',
+      logout: 'Logout',
+      publicHome: 'Home',
+      search: 'Search Donations',
+      contact: 'Contact',
+      totalDonations: 'Total Donations',
+      todayDonations: "Today's Donations",
+      monthlyDonations: 'Monthly Donations',
+      totalDonors: 'Total Donors',
+      save: 'Save',
+      cancel: 'Cancel',
+      delete: 'Delete',
+      edit: 'Edit',
+      add: 'Add',
+      loading: 'Loading...',
+    },
+  },
+  mr: {
+    translation: {
+      brand: 'मंदिर देणगी',
+      vision: '🔱 हर हर महादेव । ॐ नमः शिवाय ।',
+      login: 'प्रवेश',
+      dashboard: 'डॅशबोर्ड',
+      donations: 'देणग्या',
+      donors: 'देणगीदार',
+      expenses: 'खर्च',
+      receipts: 'पावत्या',
+      reports: 'अहवाल',
+      progress: 'मंदिर प्रगती',
+      events: 'कार्यक्रम',
+      gallery: 'गॅलरी',
+      admins: 'प्रशासक',
+      settings: 'सेटिंग्ज',
+      logout: 'बाहेर पडा',
+      publicHome: 'मुख्यपृष्ठ',
+      search: 'देणगी शोधा',
+      contact: 'संपर्क',
+      totalDonations: 'एकूण देणगी',
+      todayDonations: 'आजची देणगी',
+      monthlyDonations: 'मासिक देणगी',
+      totalDonors: 'एकूण देणगीदार',
+      save: 'जतन करा',
+      cancel: 'रद्द',
+      delete: 'हटवा',
+      edit: 'संपादन',
+      add: 'जोडा',
+      loading: 'लोड होत आहे...',
+    },
+  },
+};
+
+i18n.use(initReactI18next).init({
+  resources,
+  lng: localStorage.getItem('lang') || 'en',
+  fallbackLng: 'en',
+  interpolation: { escapeValue: false },
+});
+
+export default i18n;
