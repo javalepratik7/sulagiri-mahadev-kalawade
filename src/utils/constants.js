@@ -25,6 +25,8 @@ export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque'];
 
 export const GALLERY_CATEGORIES = ['Temple', 'Construction', 'Events', 'Festivals'];
 
+export const RECEIPT_TEMPLE_NAME = 'Sulagiri Mandir';
+
 export const formatCurrency = (n) =>
   `₹${Number(n || 0).toLocaleString('en-IN')}`;
 

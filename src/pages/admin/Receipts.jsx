@@ -18,24 +18,45 @@ import {
   Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import { receiptsAPI } from '../../services/endpoints';
+import { useTranslation } from 'react-i18next';
+import { receiptsAPI, settingsAPI } from '../../services/endpoints';
 import { formatCurrency, formatDate } from '../../utils/constants';
+import { paymentMr, buildReceiptPrintDocument } from '../../utils/receiptHtml';
+import { assetUrl } from '../../services/api';
+import ReceiptPreview from '../../components/ReceiptPreview';
 
 const Receipts = () => {
+  const { t, i18n } = useTranslation();
+  const isMr = i18n.language.startsWith('mr');
   const { enqueueSnackbar } = useSnackbar();
   const [rows, setRows] = useState([]);
+  const [settings, setSettings] = useState({});
   const [pagination, setPagination] = useState({ page: 1, total: 0 });
   const [preview, setPreview] = useState(null);
   const [share, setShare] = useState({ open: false, type: '', value: '', receiptNumber: '' });
 
+  const previewSettings = {
+    ...settings,
+    templeLogoUrl: settings.templeLogoUrl ? assetUrl(settings.templeLogoUrl) : '',
+  };
+
   const load = async (page = 1) => {
-    const { data } = await receiptsAPI.list({ page, limit: 10 });
-    setRows(data.data);
-    setPagination({ page: data.pagination.page, total: data.pagination.total });
+    try {
+      const { data } = await receiptsAPI.list({ page, limit: 10 });
+      setRows(data.data);
+      if (data.settings) setSettings((s) => ({ ...s, ...data.settings }));
+      setPagination({ page: data.pagination.page, total: data.pagination.total });
+    } catch (err) {
+      enqueueSnackbar(err.response?.data?.message || 'Failed to load receipts', { variant: 'error' });
+    }
   };
 
   useEffect(() => {
     load();
+    settingsAPI
+      .public()
+      .then((res) => setSettings((s) => ({ ...res.data.data, ...s })))
+      .catch(() => {});
   }, []);
 
   const download = async (receiptNumber) => {
@@ -49,10 +70,10 @@ const Receipts = () => {
   };
 
   const printReceipt = () => {
-    const w = window.open('', '_blank');
-    w.document.write(preview.templateContent || `<pre>${JSON.stringify(preview, null, 2)}</pre>`);
+    if (!preview) return;
+    const w = window.open('', '_blank', 'width=800,height=900');
+    w.document.write(buildReceiptPrintDocument(preview, previewSettings));
     w.document.close();
-    w.print();
   };
 
   const doShare = async () => {
@@ -65,46 +86,55 @@ const Receipts = () => {
         window.open(data.data.whatsappUrl, '_blank');
       } else {
         await receiptsAPI.email({ receiptNumber: share.receiptNumber, email: share.value });
-        enqueueSnackbar('Email share initiated', { variant: 'success' });
+        enqueueSnackbar(t('emailShareInitiated'), { variant: 'success' });
       }
       setShare({ open: false, type: '', value: '', receiptNumber: '' });
     } catch (err) {
-      enqueueSnackbar(err.response?.data?.message || 'Share failed', { variant: 'error' });
+      enqueueSnackbar(err.response?.data?.message || t('shareFailed'), { variant: 'error' });
     }
   };
 
   return (
     <Box>
       <Typography variant="h4" fontWeight={800} sx={{ mb: 2 }}>
-        Receipts
+        {t('receipts')}
       </Typography>
       <Card>
         <CardContent sx={{ overflowX: 'auto' }}>
           <Table>
             <TableHead>
               <TableRow>
-                <TableCell>Receipt No</TableCell>
-                <TableCell>Donor</TableCell>
-                <TableCell>Amount</TableCell>
-                <TableCell>Date</TableCell>
-                <TableCell>Payment</TableCell>
-                <TableCell align="right">Actions</TableCell>
+                <TableCell>{t('receiptNo')}</TableCell>
+                <TableCell>{t('donor')}</TableCell>
+                <TableCell>{t('amount')}</TableCell>
+                <TableCell>{t('date')}</TableCell>
+                <TableCell>{t('payment')}</TableCell>
+                <TableCell align="right">{t('actions')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row) => (
+              {rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                    {t('noReceipts')}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((row) => (
                 <TableRow key={row._id}>
                   <TableCell>{row.receiptNumber}</TableCell>
                   <TableCell>{row.donorName}</TableCell>
                   <TableCell>{formatCurrency(row.donationAmount)}</TableCell>
                   <TableCell>{formatDate(row.donationDate)}</TableCell>
-                  <TableCell>{row.paymentMethod}</TableCell>
+                  <TableCell>
+                    {isMr ? paymentMr(row.paymentMethod) : row.paymentMethod}
+                  </TableCell>
                   <TableCell align="right">
                     <Button size="small" onClick={() => setPreview(row)}>
-                      Preview
+                      {t('preview')}
                     </Button>
                     <Button size="small" onClick={() => download(row.receiptNumber)}>
-                      PDF
+                      {t('pdf')}
                     </Button>
                     <Button
                       size="small"
@@ -112,7 +142,7 @@ const Receipts = () => {
                         setShare({ open: true, type: 'whatsapp', value: '', receiptNumber: row.receiptNumber })
                       }
                     >
-                      WhatsApp
+                      {t('whatsapp')}
                     </Button>
                     <Button
                       size="small"
@@ -120,11 +150,12 @@ const Receipts = () => {
                         setShare({ open: true, type: 'email', value: '', receiptNumber: row.receiptNumber })
                       }
                     >
-                      Email
+                      {t('email')}
                     </Button>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
           <TablePagination
@@ -134,42 +165,39 @@ const Receipts = () => {
             onPageChange={(_e, p) => load(p + 1)}
             rowsPerPage={10}
             rowsPerPageOptions={[10]}
+            labelRowsPerPage=""
           />
         </CardContent>
       </Card>
 
       <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} fullWidth maxWidth="md">
-        <DialogTitle>Receipt Preview</DialogTitle>
+        <DialogTitle>{t('receiptPreview')}</DialogTitle>
         <DialogContent>
-          {preview?.qrCode && <img src={preview.qrCode} alt="QR" width={120} />}
-          <Box
-            sx={{ mt: 2, border: '1px solid #eee', p: 2 }}
-            dangerouslySetInnerHTML={{ __html: preview?.templateContent || '' }}
-          />
+          <ReceiptPreview receipt={preview} settings={previewSettings} />
         </DialogContent>
         <DialogActions>
-          <Button onClick={printReceipt}>Print</Button>
+          <Button onClick={printReceipt}>{t('print')}</Button>
           <Button variant="contained" onClick={() => download(preview.receiptNumber)}>
-            Download PDF
+            {t('downloadPdf')}
           </Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={share.open} onClose={() => setShare({ ...share, open: false })}>
-        <DialogTitle>Share via {share.type}</DialogTitle>
+        <DialogTitle>{t('shareVia', { type: share.type === 'whatsapp' ? t('whatsapp') : t('email') })}</DialogTitle>
         <DialogContent>
           <TextField
             fullWidth
             sx={{ mt: 1 }}
-            label={share.type === 'whatsapp' ? 'Mobile' : 'Email'}
+            label={share.type === 'whatsapp' ? t('mobile') : t('email')}
             value={share.value}
             onChange={(e) => setShare({ ...share, value: e.target.value })}
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setShare({ ...share, open: false })}>Cancel</Button>
+          <Button onClick={() => setShare({ ...share, open: false })}>{t('cancel')}</Button>
           <Button variant="contained" onClick={doShare}>
-            Share
+            {t('share')}
           </Button>
         </DialogActions>
       </Dialog>

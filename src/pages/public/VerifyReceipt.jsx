@@ -1,22 +1,31 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Box, Card, CardContent, CircularProgress, Typography } from '@mui/material';
-import { publicAPI } from '../../services/endpoints';
-import { formatCurrency, formatDate } from '../../utils/constants';
+import { Box, CircularProgress, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import { publicAPI, settingsAPI } from '../../services/endpoints';
+import { assetUrl } from '../../services/api';
+import ReceiptPreview from '../../components/ReceiptPreview';
 
 const VerifyReceipt = () => {
+  const { t } = useTranslation();
   const { receiptNumber } = useParams();
   const [receipt, setReceipt] = useState(null);
+  const [settings, setSettings] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    publicAPI
-      .verifyReceipt(receiptNumber)
-      .then((res) => setReceipt(res.data.data))
-      .catch(() => setError('Receipt not found'))
+    Promise.all([
+      publicAPI.verifyReceipt(receiptNumber),
+      settingsAPI.public().catch(() => ({ data: { data: {} } })),
+    ])
+      .then(([receiptRes, settingsRes]) => {
+        setReceipt(receiptRes.data.data);
+        setSettings(settingsRes.data.data || {});
+      })
+      .catch(() => setError(t('receiptNotFound')))
       .finally(() => setLoading(false));
-  }, [receiptNumber]);
+  }, [receiptNumber, t]);
 
   if (loading) {
     return (
@@ -29,22 +38,18 @@ const VerifyReceipt = () => {
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto' }}>
       <Typography variant="h4" fontWeight={800} sx={{ mb: 2 }}>
-        Receipt Verification
+        {t('receiptVerification')}
       </Typography>
       {error ? (
         <Typography color="error">{error}</Typography>
       ) : (
-        <Card sx={{ borderTop: '5px solid #FF9933' }}>
-          <CardContent>
-            <Typography>Receipt: {receipt.receiptNumber}</Typography>
-            <Typography>Donor: {receipt.donorName}</Typography>
-            <Typography>Amount: {formatCurrency(receipt.donationAmount)}</Typography>
-            <Typography>Date: {formatDate(receipt.donationDate)}</Typography>
-            <Typography>Payment: {receipt.paymentMethod}</Typography>
-            {receipt.qrCode && <img src={receipt.qrCode} alt="QR" width={120} style={{ marginTop: 16 }} />}
-            <Typography sx={{ mt: 2, fontStyle: 'italic' }}>Verified authentic temple donation receipt.</Typography>
-          </CardContent>
-        </Card>
+        <ReceiptPreview
+          receipt={receipt}
+          settings={{
+            ...settings,
+            templeLogoUrl: settings.templeLogoUrl ? assetUrl(settings.templeLogoUrl) : '',
+          }}
+        />
       )}
     </Box>
   );
